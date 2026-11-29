@@ -1,28 +1,25 @@
-const BASE_URL = "http://10.0.2.2:8080/patient";
+import { request } from './client';
+import { Investigation } from '../types';
 
-interface InvestigationData {
-  no: string;
-  invId: string;
-  inv_details: string;
-}
+export const addInvestigation = (no: string | number, inv: Investigation) =>
+  request<Investigation>(`/patient/${no}/inv`, {
+    method: 'POST',
+    body: JSON.stringify({ ...inv, no: Number(no) }),
+  });
 
-export const updateInvestigation = async (data: InvestigationData) => {
-  const no = Number(data.no);
-  const invId = Number(data.invId);
-
-  const res = await fetch(`${BASE_URL}/${no}/inv/${invId}/update`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
+export const updateInvestigation = (
+  no: string | number,
+  invId: string | number,
+  inv: Investigation,
+) =>
+  request<Investigation>(`/patient/${no}/inv/${invId}/update`, {
+    method: 'PUT',
     body: JSON.stringify({
-      no,
-      inv_id: invId,
-      inv_details: data.inv_details,
+      no: Number(no),
+      inv_id: Number(invId),
+      inv_details: inv.inv_details,
     }),
   });
 
-  if (!res.ok) {
-    throw new Error("Failed to update investigation");
-  }
-
-  return res.json();
-};
+export const deleteInvestigation = (no: string | number, invId: string | number) =>
+  request<number>(`/patient/${no}/inv/${invId}/delete`, { method: 'DELETE' });

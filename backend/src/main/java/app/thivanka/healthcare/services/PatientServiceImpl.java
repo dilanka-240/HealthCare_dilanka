@@ -9,6 +9,9 @@ import app.thivanka.healthcare.mappers.PatientMapper;
 import app.thivanka.healthcare.models.Patient;
 import app.thivanka.healthcare.repositories.PatientRepository;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 
 @Service
 public class PatientServiceImpl implements PatientService{
@@ -30,6 +33,14 @@ public class PatientServiceImpl implements PatientService{
 
 	}
 	
+	// list all patients
+
+	public List<PatientDTO> getAllPatients() {
+		return patientRepository.findAll().stream()
+				.map(PatientMapper::toCreateInfoDto)
+				.collect(Collectors.toList());
+	}
+
 	// hard delete patient 
 	
 	public void deletePatient(Long no) {

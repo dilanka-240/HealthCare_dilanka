@@ -2,7 +2,7 @@ package app.thivanka.healthcare.controllers;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,13 +23,14 @@ public class DoctorController {
     this.authService = authService;
   }
 
-  @GetMapping("/login")
+  @PostMapping("/login")
   public ResponseEntity<LoginDTO> login(@RequestBody LoginDTO loginDto) {
 
-    String username = JwtUtil.validateToken(loginDto.getRefreshTokne());
-    String newAccessToken = JwtUtil.generateAccessToken(username);
+    if (loginDto.getRefreshTokne() != null && !loginDto.getRefreshTokne().isBlank()) {
+      String username = JwtUtil.validateToken(loginDto.getRefreshTokne());
+      loginDto.setAccessToken(JwtUtil.generateAccessToken(username));
+    }
 
-    loginDto.setAccessToken(newAccessToken);
     return ResponseEntity.ok(authService.login(loginDto));
   }
 }

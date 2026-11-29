@@ -1,81 +1,83 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Button, Alert, StyleSheet } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
+import { Text, View } from 'react-native';
 import { createPatient } from '../api/PatientApi';
+import { Routes } from '../navigation/routes';
+import { colors as Colors } from '../theme/theme';
+import { AppHeader, Button, Card, Field, Pill, Screen } from './ui';
 
-export default function CreatePatient() {
-  const [patient, setPatient] = useState({
+export default function CreatePatient({ navigation }: any) {
+  const [form, setForm] = useState({
     name: '',
     birthday: '',
-    sex: '',
+    sex: 'FEMALE',
     occupation: '',
     allergies: '',
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleChange = (field: string, value: string) => {
-    setPatient({ ...patient, [field]: value });
-  };
+  const update = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
 
-  const handleSubmit = async () => {
+  const handleCreate = async () => {
+    if (!form.name.trim() || !form.birthday.trim()) {
+      setError('Full name and birthday are required.');
+      return;
+    }
+    setLoading(true);
+    setError('');
     try {
-      await createPatient(patient);
-      Alert.alert('Success', 'Patient created successfully');
-      setPatient({
-        name: '',
-        birthday: '',
-        sex: '',
-        occupation: '',
-        allergies: '',
+      const created = await createPatient(form);
+      navigation?.navigate?.(Routes.RecordSaved, {
+        title: 'Patient Created',
+        message: `${form.name} has been added to the clinic.`,
+        summary: [
+          ['Patient', `${form.name} (#${created?.no ?? '-'})`],
+          ['Birthday', form.birthday],
+          ['Sex', form.sex],
+        ],
+        patientNo: created?.no,
       });
-    } catch (err) {
-      console.error(err);
-      Alert.alert('Error', 'Something went wrong');
+    } catch (e: any) {
+      setError(e?.message || 'Could not create patient.');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Create Patient</Text>
-      <TextInput
-        placeholder="Name"
-        value={patient.name}
-        onChangeText={t => handleChange('name', t)}
-        style={styles.input}
-      />
-      <TextInput
-        placeholder="Birthday (YYYY-MM-DD)"
-        value={patient.birthday}
-        onChangeText={t => handleChange('birthday', t)}
-        style={styles.input}
-      />
-      <Picker
-        selectedValue={patient.sex}
-        onValueChange={v => handleChange('sex', v)}
-        style={styles.input}
-      >
-        <Picker.Item label="Select Gender" value="" />
-        <Picker.Item label="Male" value="MALE" />
-        <Picker.Item label="Female" value="FEMALE" />
-      </Picker>
-      <TextInput
-        placeholder="Occupation"
-        value={patient.occupation}
-        onChangeText={t => handleChange('occupation', t)}
-        style={styles.input}
-      />
-      <TextInput
-        placeholder="Allergies"
-        value={patient.allergies}
-        onChangeText={t => handleChange('allergies', t)}
-        style={styles.input}
-      />
-      <Button title="Create" onPress={handleSubmit} />
-    </View>
+    <Screen
+      header={
+        <AppHeader
+          title="New Patient"
+          subtitle="Add a patient to the clinic"
+          back
+          onBack={() => navigation?.navigate?.(Routes.PatientList)}
+        />
+      }>
+      <Card>
+        <Field label="Full Name *" placeholder="e.g. Anushka Silva" value={form.name} onChangeText={(v) => update('name', v)} />
+        <Field label="Birthday *" placeholder="YYYY-MM-DD" value={form.birthday} onChangeText={(v) => update('birthday', v)} />
+
+        <Text style={style.label}>Sex *</Text>
+        <View style={style.sexRow}>
+          <Pill label="Male" active={form.sex === 'MALE'} onPress={() => update('sex', 'MALE')} />
+          <Pill label="Female" active={form.sex === 'FEMALE'} onPress={() => update('sex', 'FEMALE')} />
+        </View>
+
+        <Field label="Occupation" placeholder="e.g. Teacher" value={form.occupation} onChangeText={(v) => update('occupation', v)} />
+        <Field label="Allergies" placeholder="e.g. Penicillin" value={form.allergies} onChangeText={(v) => update('allergies', v)} multiline />
+
+        <Text style={style.note}>Fields marked * are required</Text>
+        {error ? <Text style={style.error}>{error}</Text> : null}
+        <Button title="Create Patient" onPress={handleCreate} loading={loading} />
+      </Card>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { padding: 20 },
-  title: { fontSize: 20, marginBottom: 10 },
-  input: { borderWidth: 1, borderColor: '#ccc', padding: 8, marginBottom: 10 },
-});
+const style = {
+  label: { fontSize: 12, fontWeight: '600' as const, color: Colors.muted, marginBottom: 6 },
+  sexRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, marginBottom: 12 },
+  note: { fontSize: 11, color: Colors.subtle, marginBottom: 12 },
+  error: { fontSize: 12, color: Colors.danger, marginBottom: 8 },
+};

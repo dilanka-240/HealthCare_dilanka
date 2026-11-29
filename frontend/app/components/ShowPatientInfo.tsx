@@ -1,559 +1,297 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  StyleSheet,
-  RefreshControl,
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { getPatientInfo } from '../api/PatientApi';
+import { PatientInfo, Examination, Treatment, Investigation } from '../types';
+import { session } from '../state/session';
+import { Routes } from '../navigation/routes';
+import { colors as Colors } from '../theme/theme';
+import { Avatar, Button, Card, Divider, Loading, Pill, Screen, go, initialsOf } from './ui';
 
-export interface Examination {
-  examId?: number;
-  exam_date?: string;
-  bp?: number;
-  hp?: number;
-  wi?: number;
-  temp?: number;
-}
-
-export interface Treatment {
-  treatId?: number;
-  treat_date?: string;
-  treat_details?: string;
-}
-
-export interface PatientInformation {
-  name: string;
-  birthday: string;
-  sex: string;
-  occupation: string;
-  allergies: string;
-  examination?: Examination[];
-  treatment?: Treatment[];
-}
-
-interface ShowPatientInfoProps {
-  route?: {
-    params?: {
-      no?: string | number;
-      patientNo?: string | number;
-    };
-  };
+type Props = {
   navigation?: any;
-}
+  route?: { params?: { patientNo?: string | number; patient?: PatientInfo } };
+};
 
-export default function ShowPatientInfo({ route }: ShowPatientInfoProps) {
-  const [patientNo, setPatientNo] = useState<string>('');
-  const [patientInfo, setPatientInfo] = useState<PatientInformation | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [hasSearched, setHasSearched] = useState<boolean>(false);
+const tabs = ['Examinations', 'Treatments', 'Investigations'];
 
-  const fetchPatientInfo = useCallback(
-    async (noToFetch: string, isRefresh = false) => {
-      const trimmedNo = noToFetch.trim();
-      if (!trimmedNo) {
-        Alert.alert('Validation Error', 'Please enter a valid Patient Number');
-        return;
-      }
-
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      setHasSearched(true);
-
-      try {
-        const data: PatientInformation = await getPatientInfo(trimmedNo);
-        setPatientInfo(data);
-      } catch (err: any) {
-        setPatientInfo(null);
-        Alert.alert(
-          'Not Found / Error',
-          err?.message || `Could not find information for Patient #${trimmedNo}`
-        );
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    []
-  );
+export default function ShowPatientInfo({ navigation, route }: Props) {
+  const patientNo = route?.params?.patientNo;
+  const [info, setInfo] = useState<PatientInfo | null>(route?.params?.patient || null);
+  const [tab, setTab] = useState(0);
+  const [loading, setLoading] = useState(Boolean(patientNo));
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const initialNo = route?.params?.no ?? route?.params?.patientNo;
-    if (initialNo) {
-      const stringNo = String(initialNo);
-      setPatientNo(stringNo);
-      fetchPatientInfo(stringNo);
+    if (patientNo === undefined || patientNo === null || patientNo === '') {
+      setLoading(false);
+      return;
     }
-  }, [route?.params, fetchPatientInfo]);
+    let mounted = true;
+    setLoading(true);
+    getPatientInfo(patientNo)
+      .then((data) => {
+        if (mounted) setInfo(data);
+      })
+      .catch((e) => {
+        if (mounted) setError(e?.message || 'Could not load patient information.');
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [patientNo]);
 
-  const handleSearch = () => {
-    fetchPatientInfo(patientNo);
-  };
+  const header = (
+    <View style={headerStyle.wrap}>
+      <View style={headerStyle.statusRow}>
+        <Text style={headerStyle.statusText}>9:41</Text>
+        <Text style={headerStyle.statusText}>100%</Text>
+      </View>
+      <View style={headerStyle.main}>
+        <TouchableOpacity style={headerStyle.back} onPress={() => go(navigation, Routes.PatientList)} accessibilityLabel="Back">
+          <Text style={headerStyle.backText}>{'<'}</Text>
+        </TouchableOpacity>
+        <View style={headerStyle.titles}>
+          <Text style={headerStyle.title}>Patient #{patientNo ?? (info as any)?.no ?? ''}</Text>
+          <Text style={headerStyle.subtitle}>
+            {info?.name || 'Patient details'}
+            {info?.sex ? ` · ${info.sex}` : ''}
+          </Text>
+        </View>
+        <TouchableOpacity style={headerStyle.avatar} onPress={() => go(navigation, Routes.Profile)} accessibilityLabel="Profile">
+          <Text style={headerStyle.avatarText}>{initialsOf(session.doctorName)}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
 
-  const onRefresh = () => {
-    if (patientNo) {
-      fetchPatientInfo(patientNo, true);
-    } else {
-      setRefreshing(false);
-    }
-  };
+  if (loading) {
+    return (
+      <Screen navActive={2} navigation={navigation} header={header}>
+        <Loading label="Loading patient..." />
+      </Screen>
+    );
+  }
+
+  if (!info) {
+    return (
+      <Screen navActive={2} navigation={navigation} header={header}>
+        <Card>
+          <Text style={style.emptyTitle}>No patient selected</Text>
+          <Text style={style.emptyText}>Search for a patient to view their records.</Text>
+        </Card>
+        <Button title="Find Patient" onPress={() => go(navigation, Routes.PatientSearch)} />
+      </Screen>
+    );
+  }
+
+  const hasAllergy = Boolean(info.allergies && info.allergies.trim());
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.contentContainer}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2B6CB0']} />
-      }
-    >
-      <Text style={styles.headerTitle}>Patient Information</Text>
+    <Screen navActive={2} navigation={navigation} header={header}>
+      {error ? <Text style={style.error}>{error}</Text> : null}
 
-      {/* Search Bar Card */}
-      <View style={styles.searchCard}>
-        <Text style={styles.searchLabel}>Enter Patient Number (No):</Text>
-        <View style={styles.searchRow}>
-          <TextInput
-            placeholder="e.g. 1"
-            placeholderTextColor="#888"
-            value={patientNo}
-            onChangeText={setPatientNo}
-            keyboardType="numeric"
-            style={styles.searchInput}
-            returnKeyType="search"
-            onSubmitEditing={handleSearch}
-          />
-          <TouchableOpacity
-            style={[styles.searchButton, loading && styles.buttonDisabled]}
-            onPress={handleSearch}
-            disabled={loading}
-          >
-            <Text style={styles.searchButtonText}>Search</Text>
-          </TouchableOpacity>
+      <Card style={style.personalCard}>
+        <Avatar initials={initialsOf(info.name)} size={52} fill={Colors.mint} textColor={Colors.primaryDark} />
+        <View style={style.personalMain}>
+          <Text style={style.patientName}>{info.name}</Text>
+          <Text style={style.patientNumber}>Patient #{patientNo ?? (info as any)?.no}</Text>
         </View>
+        {info.sex ? (
+          <View style={style.sexBadge}>
+            <Text style={style.sexText}>{info.sex.toUpperCase()}</Text>
+          </View>
+        ) : null}
+        <Divider />
+        <InfoRow label="Birthday" value={info.birthday || '-'} />
+        <InfoRow label="Occupation" value={info.occupation || '-'} />
+        <InfoRow label="Allergies" value={info.allergies || 'None'} danger={hasAllergy} />
+      </Card>
+
+      <View style={style.tabs}>
+        {tabs.map((label, index) => (
+          <Pill key={label} label={label} active={tab === index} onPress={() => setTab(index)} />
+        ))}
       </View>
 
-      {/* Loading Indicator */}
-      {loading && (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2B6CB0" />
-          <Text style={styles.loadingText}>Fetching patient records...</Text>
-        </View>
-      )}
+      {tab === 0 ? (
+        <RecordList<Examination>
+          records={info.examination || []}
+          empty="No examinations recorded."
+          titleOf={(item) => `Examination #${item.examId ?? item.exam_id ?? ''}`}
+          dateOf={(item) => item.exam_date || ''}
+          fieldsOf={(item) => [
+            ['BP', String(item.bp ?? '-')],
+            ['HP', String(item.hp ?? '-')],
+            ['Weight', String(item.wi ?? '-')],
+            ['Temp', String(item.temp ?? '-')],
+          ]}
+          onPress={(item) =>
+            go(navigation, Routes.UpdateExamination, {
+              patientNo,
+              exam: item,
+            })
+          }
+        />
+      ) : null}
 
-      {/* Patient Information Content */}
-      {!loading && patientInfo && (
-        <View style={styles.infoWrapper}>
-          {/* General Details Card */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>Personal Details</Text>
-              {patientInfo.sex ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{patientInfo.sex}</Text>
-                </View>
-              ) : null}
-            </View>
+      {tab === 1 ? (
+        <RecordList<Treatment>
+          records={info.treatment || []}
+          empty="No treatments recorded."
+          titleOf={(item) => `Treatment #${item.treatId ?? item.treat_id ?? ''}`}
+          dateOf={(item) => item.treat_date || ''}
+          fieldsOf={(item) => [['Details', item.treat_details || '-']]}
+          onPress={(item) =>
+            go(navigation, Routes.UpdateTreatment, { patientNo, treatment: item })
+          }
+        />
+      ) : null}
 
-            <View style={styles.row}>
-              <Text style={styles.label}>Name:</Text>
-              <Text style={[styles.value, styles.nameHighlight]}>{patientInfo.name || 'N/A'}</Text>
-            </View>
+      {tab === 2 ? (
+        <RecordList<Investigation>
+          records={info.investigation || []}
+          empty="No investigations recorded."
+          titleOf={(item) => `Investigation #${item.invId ?? item.inv_id ?? ''}`}
+          dateOf={(item) => item.inv_date || ''}
+          fieldsOf={(item) => [
+            ['Details', item.inv_details || '-'],
+            ['Results', item.results || '-'],
+          ]}
+          onPress={(item) =>
+            go(navigation, Routes.UpdateInvestigation, { patientNo, investigation: item })
+          }
+        />
+      ) : null}
 
-            <View style={styles.row}>
-              <Text style={styles.label}>Birthday:</Text>
-              <Text style={styles.value}>{patientInfo.birthday || 'N/A'}</Text>
-            </View>
-
-            <View style={styles.row}>
-              <Text style={styles.label}>Occupation:</Text>
-              <Text style={styles.value}>{patientInfo.occupation || 'N/A'}</Text>
-            </View>
-
-            <View style={styles.row}>
-              <Text style={styles.label}>Allergies:</Text>
-              <Text
-                style={[
-                  styles.value,
-                  patientInfo.allergies ? styles.allergiesText : null,
-                ]}
-              >
-                {patientInfo.allergies || 'None reported'}
-              </Text>
-            </View>
-          </View>
-
-          {/* Examinations List */}
-          <View style={styles.sectionContainer}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Examinations</Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>
-                  {patientInfo.examination?.length ?? 0}
-                </Text>
-              </View>
-            </View>
-
-            {patientInfo.examination && patientInfo.examination.length > 0 ? (
-              patientInfo.examination.map((exam, index) => (
-                <View key={exam.examId ? `exam-${exam.examId}` : `exam-idx-${index}`} style={styles.subCard}>
-                  <View style={styles.subCardHeader}>
-                    <Text style={styles.subCardTitle}>
-                      Examination #{exam.examId ?? index + 1}
-                    </Text>
-                    <Text style={styles.dateText}>{exam.exam_date || 'Date N/A'}</Text>
-                  </View>
-
-                  <View style={styles.grid}>
-                    <View style={styles.gridItem}>
-                      <Text style={styles.gridLabel}>Blood Pressure (BP)</Text>
-                      <Text style={styles.gridValue}>{exam.bp ?? 'N/A'}</Text>
-                    </View>
-                    <View style={styles.gridItem}>
-                      <Text style={styles.gridLabel}>Heart Pressure (HP)</Text>
-                      <Text style={styles.gridValue}>{exam.hp ?? 'N/A'}</Text>
-                    </View>
-                    <View style={styles.gridItem}>
-                      <Text style={styles.gridLabel}>Weight (WI)</Text>
-                      <Text style={styles.gridValue}>{exam.wi != null ? `${exam.wi} kg` : 'N/A'}</Text>
-                    </View>
-                    <View style={styles.gridItem}>
-                      <Text style={styles.gridLabel}>Temperature</Text>
-                      <Text style={styles.gridValue}>{exam.temp != null ? `${exam.temp} °C` : 'N/A'}</Text>
-                    </View>
-                  </View>
-                </View>
-              ))
-            ) : (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyText}>No examination records found for this patient.</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Treatments List */}
-          <View style={styles.sectionContainer}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Treatments</Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>
-                  {patientInfo.treatment?.length ?? 0}
-                </Text>
-              </View>
-            </View>
-
-            {patientInfo.treatment && patientInfo.treatment.length > 0 ? (
-              patientInfo.treatment.map((treat, index) => (
-                <View key={treat.treatId ? `treat-${treat.treatId}` : `treat-idx-${index}`} style={styles.subCard}>
-                  <View style={styles.subCardHeader}>
-                    <Text style={styles.subCardTitle}>
-                      Treatment #{treat.treatId ?? index + 1}
-                    </Text>
-                    <Text style={styles.dateText}>{treat.treat_date || 'Date N/A'}</Text>
-                  </View>
-                  <View style={styles.detailsContainer}>
-                    <Text style={styles.detailsLabel}>Details / Prescription:</Text>
-                    <Text style={styles.detailsText}>
-                      {treat.treat_details || 'No details specified.'}
-                    </Text>
-                  </View>
-                </View>
-              ))
-            ) : (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyText}>No treatment records found for this patient.</Text>
-              </View>
-            )}
-          </View>
-        </View>
-      )}
-
-      {/* Initial / Empty State */}
-      {!loading && !patientInfo && hasSearched && (
-        <View style={styles.placeholderContainer}>
-          <Text style={styles.placeholderTitle}>No Patient Found</Text>
-          <Text style={styles.placeholderSubtitle}>
-            Please verify the Patient Number and try searching again.
-          </Text>
-        </View>
-      )}
-
-      {!loading && !patientInfo && !hasSearched && (
-        <View style={styles.placeholderContainer}>
-          <Text style={styles.placeholderTitle}>Search Patient Record</Text>
-          <Text style={styles.placeholderSubtitle}>
-            Enter a Patient Number above to view medical history, examinations, and treatments.
-          </Text>
-        </View>
-      )}
-    </ScrollView>
+      <Button
+        title={
+          tab === 0
+            ? 'Add Examination'
+            : tab === 1
+              ? 'Add Treatment'
+              : 'Add Investigation'
+        }
+        onPress={() =>
+          go(
+            navigation,
+            tab === 0 ? Routes.AddExamination : tab === 1 ? Routes.AddTreatment : Routes.AddInvestigation,
+            { patientNo },
+          )
+        }
+      />
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F7FAFC',
+function InfoRow({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+  return (
+    <View style={style.infoRow}>
+      <Text style={style.infoLabel}>{label}</Text>
+      <Text style={[style.infoValue, danger && style.infoDanger]}>{value}</Text>
+    </View>
+  );
+}
+
+function RecordList<T>({
+  records,
+  empty,
+  titleOf,
+  dateOf,
+  fieldsOf,
+  onPress,
+}: {
+  records: T[];
+  empty: string;
+  titleOf: (item: T) => string;
+  dateOf: (item: T) => string;
+  fieldsOf: (item: T) => [string, string][];
+  onPress: (item: T) => void;
+}) {
+  if (records.length === 0) {
+    return (
+      <Card style={style.emptyCard}>
+        <Text style={style.emptyText}>{empty}</Text>
+      </Card>
+    );
+  }
+  return (
+    <View style={style.records}>
+      {records.map((item, index) => (
+        <TouchableOpacity
+          key={String(index)}
+          style={style.recordCard}
+          onPress={() => onPress(item)}>
+          <View style={style.recordHead}>
+            <Text style={style.recordTitle}>{titleOf(item)}</Text>
+            <Text style={style.recordDate}>{dateOf(item)}</Text>
+          </View>
+          <Divider />
+          <View style={style.recordGrid}>
+            {fieldsOf(item).map(([label, value]) => (
+              <View key={label} style={style.recordField}>
+                <Text style={style.recordLabel}>{label}</Text>
+                <Text style={style.recordValue} numberOfLines={2}>
+                  {value}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
+const headerStyle = {
+  wrap: { backgroundColor: Colors.primary, paddingHorizontal: 20, paddingTop: 6, height: 96 },
+  statusRow: { height: 24, flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const },
+  statusText: { fontSize: 11, fontWeight: '600' as const, color: Colors.white },
+  main: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const },
+  back: { width: 28, alignItems: 'center' as const },
+  backText: { fontSize: 26, fontWeight: '700' as const, color: Colors.white },
+  titles: { flex: 1, paddingRight: 40, paddingLeft: 6 },
+  title: { fontSize: 20, fontWeight: '700' as const, color: Colors.white },
+  subtitle: { fontSize: 12, color: Colors.mint, marginTop: 2 },
+  avatar: {
+    position: 'absolute' as const,
+    right: 0,
+    top: 38,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.white,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
-  contentContainer: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#2D3748',
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  searchCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  searchLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#4A5568',
-    marginBottom: 8,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  searchInput: {
-    flex: 1,
-    height: 46,
-    borderWidth: 1,
-    borderColor: '#CBD5E0',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: 16,
-    backgroundColor: '#F8FAFC',
-    color: '#2D3748',
-    marginRight: 10,
-  },
-  searchButton: {
-    backgroundColor: '#2B6CB0',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  searchButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  loadingContainer: {
-    paddingVertical: 30,
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 15,
-    color: '#718096',
-  },
-  infoWrapper: {
-    marginTop: 4,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EDF2F7',
-    paddingBottom: 8,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#2D3748',
-  },
-  badge: {
-    backgroundColor: '#EBF8FF',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#BEE3F8',
-  },
-  badgeText: {
-    color: '#2B6CB0',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  row: {
-    flexDirection: 'row',
-    paddingVertical: 6,
-    alignItems: 'center',
-  },
-  label: {
-    width: 100,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#718096',
-  },
-  value: {
-    flex: 1,
-    fontSize: 15,
-    color: '#2D3748',
-  },
-  nameHighlight: {
-    fontWeight: '700',
-    color: '#1A202C',
-    fontSize: 16,
-  },
-  allergiesText: {
-    color: '#C53030',
-    fontWeight: '600',
-  },
-  sectionContainer: {
-    marginBottom: 16,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#2D3748',
-    marginRight: 8,
-  },
-  countBadge: {
-    backgroundColor: '#EDF2F7',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  countBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#4A5568',
-  },
-  subCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  subCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F7FAFC',
-    paddingBottom: 6,
-  },
-  subCardTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#2B6CB0',
-  },
-  dateText: {
-    fontSize: 13,
-    color: '#A0AEC0',
-    fontWeight: '500',
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginTop: 4,
-  },
-  gridItem: {
-    width: '50%',
-    paddingVertical: 4,
-  },
-  gridLabel: {
-    fontSize: 12,
-    color: '#718096',
-    marginBottom: 2,
-  },
-  gridValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#2D3748',
-  },
-  detailsContainer: {
-    marginTop: 4,
-  },
-  detailsLabel: {
-    fontSize: 12,
-    color: '#718096',
-    marginBottom: 2,
-  },
-  detailsText: {
-    fontSize: 14,
-    color: '#2D3748',
-    lineHeight: 20,
-  },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    padding: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  emptyText: {
-    color: '#A0AEC0',
-    fontSize: 14,
-    fontStyle: 'italic',
-  },
-  placeholderContainer: {
-    marginTop: 40,
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  placeholderTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#718096',
-  },
-  placeholderSubtitle: {
-    fontSize: 14,
-    color: '#A0AEC0',
-    textAlign: 'center',
-    lineHeight: 20,
-    marginTop: 6,
-  },
-});
+  avatarText: { color: Colors.primaryDark, fontSize: 11, fontWeight: '700' as const },
+};
+
+const style = {
+  error: { color: Colors.danger, fontSize: 12, marginBottom: 10 },
+  personalCard: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, marginBottom: 20 },
+  personalMain: { marginLeft: 12, flex: 1 },
+  patientName: { fontSize: 18, fontWeight: '700' as const, color: Colors.text },
+  patientNumber: { fontSize: 12, color: Colors.muted, marginTop: 2 },
+  sexBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: Colors.primaryLight },
+  sexText: { fontSize: 10, fontWeight: '700' as const, color: Colors.primary },
+  infoRow: { flexDirection: 'row' as const, width: '100%' as any, marginBottom: 6 },
+  infoLabel: { width: 96, fontSize: 12, fontWeight: '600' as const, color: Colors.muted },
+  infoValue: { flex: 1, fontSize: 13, fontWeight: '600' as const, color: Colors.text },
+  infoDanger: { color: Colors.danger },
+  tabs: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, marginBottom: 16 },
+  records: { marginBottom: 16 },
+  recordCard: { backgroundColor: Colors.white, borderRadius: 14, borderWidth: 1, borderColor: Colors.border, padding: 14, marginBottom: 12 },
+  recordHead: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const },
+  recordTitle: { fontSize: 14, fontWeight: '700' as const, color: Colors.text },
+  recordDate: { fontSize: 11, color: Colors.subtle },
+  recordGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const },
+  recordField: { width: '48%' as any, marginTop: 8 },
+  recordLabel: { fontSize: 11, color: Colors.muted },
+  recordValue: { fontSize: 13, fontWeight: '700' as const, color: Colors.text, marginTop: 2 },
+  emptyCard: { alignItems: 'center' as const, marginBottom: 16 },
+  emptyTitle: { fontSize: 16, fontWeight: '700' as const, color: Colors.text, textAlign: 'center' as const },
+  emptyText: { fontSize: 13, color: Colors.muted, textAlign: 'center' as const, marginTop: 4 },
+};

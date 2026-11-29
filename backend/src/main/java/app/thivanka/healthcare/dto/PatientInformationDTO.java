@@ -1,6 +1,7 @@
 package app.thivanka.healthcare.dto;
 
 import app.thivanka.healthcare.models.Examination; 
+import app.thivanka.healthcare.models.Investigation;
 import app.thivanka.healthcare.models.Treatment;
 
 import java.time.LocalDate;
@@ -15,6 +16,7 @@ public class PatientInformationDTO {
 	private String occupation;
   private List<Examination> examination;
   private List<Treatment> treatment;
+  private List<Investigation> investigation;
 	
 	//setters
 	
@@ -46,6 +48,10 @@ public class PatientInformationDTO {
     this.treatment = treatment;
   }
 
+  public void setInvestigation(List<Investigation> investigation){
+    this.investigation = investigation;
+  }
+
 	//getters
 	
 	public String getName() {
@@ -74,6 +80,10 @@ public class PatientInformationDTO {
 
   public List<Treatment> getTreatment(){
     return treatment;
+  }
+
+  public List<Investigation> getInvestigation(){
+    return investigation;
   }
 	
 }

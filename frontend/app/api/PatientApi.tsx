@@ -1,25 +1,16 @@
-const BASE_URL = "http://10.0.2.2:8080/patient";
-const API_URL = `${BASE_URL}/create`;
+import { request } from './client';
+import { Patient, PatientInfo } from '../types';
 
-export const createPatient = async (patient: any) => {
-  const res = await fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+export const createPatient = (patient: Patient) =>
+  request<Patient>('/patient/create', {
+    method: 'POST',
     body: JSON.stringify(patient),
   });
-  return res.json();
-};
 
-export const getPatientInfo = async (no: string | number) => {
-  const res = await fetch(`${BASE_URL}/info/${no}`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch patient info with status: ${res.status}`);
-  }
-  return res.json();
-};
+export const getPatientInfo = (no: string | number) =>
+  request<PatientInfo>(`/patient/info/${no}`);
 
-export const getPatients = async () => {
-  const res = await fetch(API_URL);
-  return res.json();
-};
+export const getPatients = () => request<Patient[]>('/patient/list');
 
+export const deletePatient = (no: string | number) =>
+  request<number>(`/patient/${no}/delete`, { method: 'DELETE' });
