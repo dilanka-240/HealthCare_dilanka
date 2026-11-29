@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, Button, Alert, StyleSheet } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
-import { createPatient } from '../api/patientApi';
+import { createPatient } from '../api/PatientApi';
 
 export default function CreatePatient() {
   const [patient, setPatient] = useState({
