@@ -51,8 +51,10 @@ public class ShowPatientInfoImpl implements ShowPatientInfo{
 
 		List<Examination> examination = examinationRepository.findByPatient(patient);
 		List<Treatment> treatment = treatmentRepository.findByPatient(patient);
+		List<app.thivanka.healthcare.models.Investigation> investigation =
+				investigationRepository.findByPatient(patient);
 		
-		return PatientMapper.toInfoDto(patient, examination, treatment);
+		return PatientMapper.toInfoDto(patient, examination, treatment, investigation);
 
 	}
 

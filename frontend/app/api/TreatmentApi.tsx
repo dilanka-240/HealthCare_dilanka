@@ -1,29 +1,25 @@
-const API_URL = "http://10.0.2.2:8080/patient/{no}/treat";
+import { request } from './client';
+import { Treatment } from '../types';
 
-export const addTreatmentApi = async (treat: any) => {
-  const url = API_URL.replace("{no}", treat.no);
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(treat),
+export const addTreatmentApi = (no: string | number, treat: Treatment) =>
+  request<Treatment>(`/patient/${no}/treat`, {
+    method: 'POST',
+    body: JSON.stringify({ ...treat, no: Number(no) }),
   });
 
-  if (!res.ok) {
-    throw new Error("Failed to add treatment");
-  }
-  return res.json();
-};
-
-export const updateTreatmentApi = async (treat: any) => {
-  const url = `http://10.0.2.2:8080/patient/${treat.no}/treat/${treat.treatId}/update`;
-  const res = await fetch(url, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(treat),
+export const updateTreatmentApi = (
+  no: string | number,
+  treatId: string | number,
+  treat: Treatment,
+) =>
+  request<Treatment>(`/patient/${no}/treat/${treatId}/update`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      treatId: Number(treatId),
+      no: Number(no),
+      treat_details: treat.treat_details,
+    }),
   });
 
-  if (!res.ok) {
-    throw new Error("Failed to update treatment");
-  }
-  return res.json();
-};
+export const deleteTreatmentApi = (no: string | number, treatId: string | number) =>
+  request<number>(`/patient/${no}/treat/${treatId}/delete`, { method: 'DELETE' });

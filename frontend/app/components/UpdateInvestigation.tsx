@@ -1,62 +1,91 @@
-import React, { useState } from "react";
-import { View, Text, TextInput, Button, Alert, StyleSheet } from "react-native";
-import { updateInvestigation } from "../api/InvestigationApi";
+import React, { useEffect, useState } from 'react';
+import { Text, TouchableOpacity } from 'react-native';
+import { deleteInvestigation, updateInvestigation } from '../api/InvestigationApi';
+import { getPatientInfo } from '../api/PatientApi';
+import { Routes } from '../navigation/routes';
+import { colors as Colors } from '../theme/theme';
+import { AppHeader, Button, Card, Field, PatientBar, Screen } from './ui';
 
-export default function UpdateInvestigation() {
-  const [inv, setInv] = useState({
-    no: "",
-    invId: "",
-    inv_details: ""
-  });
+export default function UpdateInvestigation({ navigation, route }: any) {
+  const patientNo = route?.params?.patientNo;
+  const investigation = route?.params?.investigation || {};
+  const invId = investigation.invId ?? investigation.inv_id ?? '';
+  const [patientName, setPatientName] = useState('');
+  const [details, setDetails] = useState(String(investigation.inv_details || ''));
+  const [date] = useState(String(investigation.inv_date || ''));
+  const [results] = useState(String(investigation.results || ''));
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleChange = (field: string, value: string) => {
-    setInv({ ...inv, [field]: value });
+  useEffect(() => {
+    if (patientNo === undefined || patientNo === '') return;
+    getPatientInfo(patientNo)
+      .then((info: any) => setPatientName(info?.name || ''))
+      .catch(() => undefined);
+  }, [patientNo]);
+
+  const handleSave = async () => {
+    if (!invId || !details.trim()) {
+      setError('Details are required.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      await updateInvestigation(patientNo, invId, { inv_details: details });
+      navigation?.navigate?.(Routes.RecordSaved, {
+        title: 'Investigation Updated',
+        message: 'The investigation details have been updated.',
+        summary: [
+          ['Patient', `${patientName || 'Patient'} (#${patientNo})`],
+          ['Record', `Investigation #${invId}`],
+          ['Date', date || '-'],
+        ],
+        patientNo,
+      });
+    } catch (e: any) {
+      setError(e?.message || 'Could not update investigation.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSubmit = async () => {
+  const handleDelete = async () => {
     try {
-      await updateInvestigation(inv);
-      Alert.alert("Success", "Investigation updated successfully.");
-      setInv({ no: "", invId: "", inv_details: "" });
-    } catch (err) {
-      console.error(err);
-      Alert.alert("Error", "Could not update Investigation.");
+      await deleteInvestigation(patientNo, invId);
+      navigation?.navigate?.(Routes.PatientList);
+    } catch (e: any) {
+      setError(e?.message || 'Could not delete investigation.');
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Update Investigation</Text>
-
-      <TextInput
-        placeholder="Patient No"
-        value={inv.no}
-        onChangeText={(t) => handleChange("no", t)}
-        style={styles.input}
-      />
-
-      <TextInput
-        placeholder="Investigation ID"
-        value={inv.invId}
-        onChangeText={(t) => handleChange("invId", t)}
-        style={styles.input}
-      />
-
-      <TextInput
-        placeholder="Investigation Details"
-        value={inv.inv_details}
-        onChangeText={(t) => handleChange("inv_details", t)}
-        style={styles.input}
-        multiline
-      />
-
-      <Button title="Update Investigation" onPress={handleSubmit} />
-    </View>
+    <Screen
+      header={
+        <AppHeader
+          title="Update Investigation"
+          subtitle="Edit investigation details"
+          back
+          onBack={() => navigation?.navigate?.(Routes.PatientInfo, { patientNo })}
+        />
+      }>
+      <PatientBar patientNo={patientNo} name={patientName} navigation={navigation} />
+      <Card>
+        <Field label="Investigation ID" value={String(invId)} editable={false} />
+        <Field label="Date" value={date} editable={false} />
+        <Field label="Details" value={details} onChangeText={setDetails} multiline />
+        <Field label="Results" value={results} editable={false} multiline />
+        {error ? <Text style={style.error}>{error}</Text> : null}
+        <Button title="Update Investigation" onPress={handleSave} loading={loading} />
+        <TouchableOpacity onPress={handleDelete} accessibilityLabel="Delete Investigation">
+          <Text style={style.delete}>Delete Investigation</Text>
+        </TouchableOpacity>
+      </Card>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { padding: 20 },
-  title: { fontSize: 20, marginBottom: 10 },
-  input: { borderWidth: 1, borderColor: "#ccc", padding: 8, marginBottom: 10 }
-});
+const style = {
+  error: { color: Colors.danger, fontSize: 12, marginBottom: 8 },
+  delete: { color: Colors.danger, fontSize: 13, fontWeight: '600' as const, textAlign: 'center' as const, marginTop: 14 },
+};

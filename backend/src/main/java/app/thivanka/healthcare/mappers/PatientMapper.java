@@ -5,6 +5,7 @@ import java.util.List;
 import app.thivanka.healthcare.dto.PatientDTO;
 import app.thivanka.healthcare.dto.PatientInformationDTO;
 import app.thivanka.healthcare.models.Examination;
+import app.thivanka.healthcare.models.Investigation;
 import app.thivanka.healthcare.models.Patient;
 import app.thivanka.healthcare.models.Treatment;
 
@@ -33,7 +34,8 @@ public class PatientMapper{
 	
 	public static PatientInformationDTO toInfoDto(Patient patient,
 		                List<Examination> examination,
-	                  List<Treatment> treatment) { //to patient information
+	                  List<Treatment> treatment,
+	                  List<Investigation> investigation) { //to patient information
 
 		PatientInformationDTO patientInformationDto = new PatientInformationDTO();
 		patientInformationDto.setName(patient.getName());
@@ -43,6 +45,7 @@ public class PatientMapper{
 		patientInformationDto.setAllergies(patient.getAllergies());
     patientInformationDto.setExamination(examination);
     patientInformationDto.setTreatment(treatment);
+    patientInformationDto.setInvestigation(investigation);
 		return patientInformationDto;
 	}
 	

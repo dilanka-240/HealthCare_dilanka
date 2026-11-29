@@ -1,25 +1,25 @@
-const BASE_URL = "http://10.0.2.2:8080/patient";
+import { request } from './client';
+import { Examination } from '../types';
 
-export const addExamination = async (exam: any) => {
-  const res = await fetch(`${BASE_URL}/{no}/exam`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(exam),
+export const addExamination = (no: string | number, exam: Examination) =>
+  request<Examination>(`/patient/${no}/exam`, {
+    method: 'POST',
+    body: JSON.stringify({ ...exam, no: Number(no) }),
   });
-  if (!res.ok) {
-    throw new Error("Failed to add examination");
-  }
-  return res.json();
-};
 
-export const updateExamination = async (exam: any) => {
-  const res = await fetch(`${BASE_URL}/{no}/exam/{examId}/update`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(exam),
+export const updateExamination = (
+  no: string | number,
+  examId: string | number,
+  exam: Examination,
+) =>
+  request<Examination>(`/patient/${no}/exam/${examId}/update`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      ...exam,
+      exam_id: Number(examId),
+      no: Number(no),
+    }),
   });
-  if (!res.ok) {
-    throw new Error("Failed to update examination");
-  }
-  return res.json();
-};
+
+export const deleteExamination = (no: string | number, examId: string | number) =>
+  request<number>(`/patient/${no}/exam/${examId}/delete`, { method: 'DELETE' });

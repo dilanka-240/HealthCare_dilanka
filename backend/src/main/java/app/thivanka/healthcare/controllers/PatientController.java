@@ -70,6 +70,12 @@ public class PatientController{
 	public ResponseEntity<PatientInformationDTO> showPatientInfo(@PathVariable Long no) {
 		return ResponseEntity.ok(showPatientInfo.showInformation(no));
 	}
+
+	// List all patients
+	@GetMapping("/list")
+	public ResponseEntity<java.util.List<PatientDTO>> listPatients() {
+		return ResponseEntity.ok(patientService.getAllPatients());
+	}
 	
 	// Create new examination
 	@PostMapping("/{no}/exam")
